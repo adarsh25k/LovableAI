@@ -1,0 +1,167 @@
+Build a complete full-stack AI web app called “Lovable++ AI” using only free tech.
+
+🧱 GOAL
+Create a Replit project that allows users to chat with multiple free AI models via OpenRouter API keys.  
+Admins can add/manage those API keys via a secure dashboard (encrypted).  
+The app should be fully deployable (frontend + backend + database + auth).
+
+---
+
+⚙️ TECH STACK
+Frontend:
+- Next.js + TailwindCSS (light mode only)
+- React Query (for chat streaming)
+- Firebase Auth (login/signup)
+- Firestore (store user chats, memory summaries)
+
+Backend:
+- Node.js + Express
+- Supabase (for admin + analytics)
+- Encryption (AES-256-CBC) for storing API keys
+- OpenRouter API integration (free models)
+
+---
+
+🧠 CORE LOGIC
+Implement a smart multi-model router:
+- DeepSeek R1 Distill 70B → Reasoning/General chat
+- Qwen2.5 or 3 Coders → Code generation/debugging
+- Llama 4 Maverick → Study / Tutor / Chat
+- Nous Hermes 3 → Creative writing
+- Qwen3 235B → Research / Summarization
+- Optional: Mistral Small 3.2 24B → Auto-detect task intent
+
+Routing Logic Example:
+1. Detect user intent with Mistral Small (classifier)
+2. Select appropriate main model
+3. Send API request to OpenRouter with admin-managed key
+4. DeepSeek refines response for formatting/consistency
+5. Stream output to frontend
+
+---
+
+🔐 ADMIN SYSTEM REQUIREMENTS
+✅ Admin login (Firebase Auth role = admin)
+✅ Admin Dashboard (Next.js page `/admin`)
+✅ Features:
+   - Add / remove / disable / rotate API keys
+   - Encrypt API keys before storing
+   - Show model name, provider, status, usage count
+   - Enable/disable any key instantly
+   - Auto key-rotation job (every 24h)
+   - Usage analytics (requests per model, latency)
+✅ Database Structure (Supabase or Firebase):
+   Table: `api_keys`
+   - id, provider, model, key_name, api_key (encrypted), status, usage_count, created_at, updated_at
+✅ API routes:
+   - `POST /api/admin/addKey`
+   - `GET /api/admin/keys`
+   - `PATCH /api/admin/updateKey/:id`
+✅ Backend Encryption Helper (AES-256-CBC)
+✅ Middleware: `verifyAdmin` (checks Firebase user token + admin flag)
+
+---
+
+💬 CHAT SYSTEM FEATURES
+✅ Chat page with streaming AI responses
+✅ Chat history per user (stored in Firestore)
+✅ Rename chat, copy chat, delete chat
+✅ “Pin Chat” and “Export Chat (.txt / .pdf)”
+✅ AI auto-tags each chat by topic
+✅ Dropdown to manually switch models
+✅ Avatars for each model (🧠, 💻, 🎨, 📘, 🔍)
+✅ Real-time latency + token counter
+✅ Chat summary memory (auto-summarize every 20 messages)
+
+---
+
+🌍 COMMUNITY & PROJECT HUB
+✅ “Community Hub” page where users can:
+   - Publish their AI projects (with title, description, GitHub link)
+   - View featured projects, leaderboard, comments
+✅ “Fork this AI” button — clones a base template under your domain
+✅ Custom domain binding support (users can add subdomains)
+
+---
+
+🧰 DEVELOPER POWER FEATURES
+✅ Code Playground tab — run code snippets (Python, JS)
+✅ “Project Generator” — input idea → Qwen + DeepSeek generate full repo → auto-push to GitHub
+✅ “AI Deploy” — one-click deploy to your Vercel or Replit instance
+✅ “Custom Domain Binder” — admin tool for linking domains via CNAME
+
+---
+
+🎨 UI / UX
+✅ Light mode only
+✅ Floating “Start Chat” button
+✅ Sidebar with collapsible chat history
+✅ Model dropdown in top bar
+✅ Animated typing indicator
+✅ Custom color theme switcher
+✅ Profile badge system (user ranks)
+✅ Framer Motion transitions
+
+---
+
+🔧 DEPLOYMENT
+✅ Replit runs backend (Node.js + Express)
+✅ Vercel hosts frontend (Next.js)
+✅ Firebase handles auth + Firestore storage
+✅ Supabase handles admin + analytics
+✅ Custom domain integration supported
+✅ Auto GitHub sync via Replit settings
+
+---
+
+🔒 SECURITY
+✅ All API keys encrypted with `ADMIN_SECRET_KEY`
+✅ Keys decrypted only in server-side logic
+✅ Frontend never sees API keys
+✅ Token-based request validation
+✅ Rate limiting per user session
+✅ HTTPS enforced
+
+---
+
+📊 ADMIN DASHBOARD (at /admin)
+- Manage API keys (table + status toggles)
+- View analytics (charts: usage per model, latency, error rate)
+- Key rotation logs
+- System announcements
+- Add/remove admins
+- Broadcast update notifications to all users
+
+---
+
+🧩 FINAL REQUIREMENTS
+- Use only free APIs (OpenRouter, Firebase, Supabase)
+- Code structured in folders:
+  /frontend
+  /backend
+  /routes
+  /components
+  /pages/admin
+  /utils/encryption.js
+- Include detailed README.md explaining:
+  - Setup (env vars, deploy)
+  - How to add API keys
+  - How to connect custom domain
+  - How routing works
+- Works with just environment variables:
+  OPENROUTER_API_KEY=
+  FIREBASE_API_KEY=
+  FIREBASE_AUTH_DOMAIN=
+  FIREBASE_PROJECT_ID=
+  SUPABASE_URL=
+  SUPABASE_ANON_KEY=
+  ADMIN_SECRET_KEY=
+  ADMIN_EMAIL=
+
+---
+
+🚀 BUILD GOAL
+Deliver a complete, deployable AI platform “Lovable++” that:
+- Uses free API keys
+- Has a full admin key manager
+- Beats Lovable in control, features, and flexibility
