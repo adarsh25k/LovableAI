@@ -2,10 +2,29 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { SiGoogle } from "react-icons/si";
 import { Sparkles } from "lucide-react";
+import { useAuth } from "@/lib/auth-context";
+import { useState } from "react";
+import { useToast } from "@/hooks/use-toast";
 
 export default function Login() {
-  const handleGoogleLogin = () => {
-    console.log('Google login clicked');
+  const { signInWithGoogle } = useAuth();
+  const [loading, setLoading] = useState(false);
+  const { toast } = useToast();
+
+  const handleGoogleLogin = async () => {
+    setLoading(true);
+    try {
+      await signInWithGoogle();
+    } catch (error) {
+      console.error('Login error:', error);
+      toast({
+        title: "Login Failed",
+        description: "Unable to sign in with Google. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -33,10 +52,11 @@ export default function Login() {
               onClick={handleGoogleLogin}
               className="w-full gap-2"
               size="lg"
+              disabled={loading}
               data-testid="button-google-login"
             >
               <SiGoogle className="h-5 w-5" />
-              Continue with Google
+              {loading ? 'Signing in...' : 'Continue with Google'}
             </Button>
 
             <div className="text-center text-sm text-muted-foreground">

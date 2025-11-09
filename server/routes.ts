@@ -20,6 +20,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: 'Email not found in token' });
       }
 
+      const isAdmin = req.user.admin === true;
       let user = await storage.getUserByEmail(req.user.email);
       
       if (!user) {
@@ -27,8 +28,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
           email: req.user.email,
           displayName: req.user.name || null,
           photoURL: req.user.picture || null,
-          isAdmin: false,
+          isAdmin,
         });
+      } else if (user.isAdmin !== isAdmin) {
+        const updated = await storage.updateUser(user.id, { isAdmin });
+        user = updated || user;
       }
 
       res.json({ user });

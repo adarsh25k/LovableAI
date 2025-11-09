@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus, Key, Activity, Zap, TrendingUp } from "lucide-react";
+import { Plus, Key, Activity, Zap, TrendingUp, ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -24,60 +24,119 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { AI_MODELS } from "@/lib/models";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { fetchApiKeys, createApiKey, updateApiKey, deleteApiKey, fetchAnalytics } from "@/lib/api";
+import { useToast } from "@/hooks/use-toast";
+import { useLocation } from "wouter";
 
 export default function Admin() {
   const [addKeyOpen, setAddKeyOpen] = useState(false);
+  const [keyName, setKeyName] = useState('');
+  const [selectedModel, setSelectedModel] = useState('');
+  const [apiKey, setApiKey] = useState('');
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [, navigate] = useLocation();
 
-  const mockApiKeys = [
-    {
-      id: '1',
-      provider: 'OpenRouter',
-      model: 'DeepSeek R1 Distill',
-      keyName: 'Production Key',
-      apiKey: 'sk-or-v1-1234567890abcdef1234567890abcdef1234567890abcdef1234',
-      status: 'active',
-      usageCount: 1247,
-      createdAt: new Date(Date.now() - 2592000000),
-      updatedAt: new Date(Date.now() - 86400000),
-    },
-    {
-      id: '2',
-      provider: 'OpenRouter',
-      model: 'Qwen Coder',
-      keyName: 'Development Key',
-      apiKey: 'sk-or-v1-abcdef1234567890abcdef1234567890abcdef1234567890ab',
-      status: 'active',
-      usageCount: 453,
-      createdAt: new Date(Date.now() - 1296000000),
-      updatedAt: new Date(Date.now() - 43200000),
-    },
-    {
-      id: '3',
-      provider: 'OpenRouter',
-      model: 'Llama Maverick',
-      keyName: 'Testing Key',
-      apiKey: 'sk-or-v1-xyz789xyz789xyz789xyz789xyz789xyz789xyz789xyz789',
-      status: 'inactive',
-      usageCount: 89,
-      createdAt: new Date(Date.now() - 604800000),
-      updatedAt: new Date(Date.now() - 172800000),
-    },
-  ];
+  const { data: keys = [] } = useQuery({
+    queryKey: ['/api/admin/keys'],
+    queryFn: fetchApiKeys,
+  });
 
-  const mockUsageData = [
-    { model: 'DeepSeek R1', requests: 1247, percentage: 45 },
-    { model: 'Qwen Coder', requests: 856, percentage: 31 },
-    { model: 'Llama Maverick', requests: 445, percentage: 16 },
-    { model: 'Nous Hermes', requests: 221, percentage: 8 },
-  ];
+  const { data: analytics } = useQuery({
+    queryKey: ['/api/admin/analytics'],
+    queryFn: fetchAnalytics,
+  });
+
+  const createKeyMutation = useMutation({
+    mutationFn: createApiKey,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/keys'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/analytics'] });
+      setAddKeyOpen(false);
+      setKeyName('');
+      setSelectedModel('');
+      setApiKey('');
+      toast({
+        title: "API Key Added",
+        description: "The API key has been encrypted and stored successfully.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to add API key. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const updateKeyMutation = useMutation({
+    mutationFn: ({ id, updates }: { id: string; updates: any }) => updateApiKey(id, updates),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/keys'] });
+      toast({
+        title: "API Key Updated",
+        description: "The API key status has been updated.",
+      });
+    },
+  });
+
+  const deleteKeyMutation = useMutation({
+    mutationFn: deleteApiKey,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/keys'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/analytics'] });
+      toast({
+        title: "API Key Deleted",
+        description: "The API key has been permanently deleted.",
+      });
+    },
+  });
+
+  const handleAddKey = () => {
+    if (!keyName || !selectedModel || !apiKey) {
+      toast({
+        title: "Validation Error",
+        description: "Please fill in all fields.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    createKeyMutation.mutate({
+      provider: 'OpenRouter',
+      model: selectedModel,
+      keyName,
+      apiKey,
+    });
+  };
+
+  const usageByModel = analytics?.usageByModel || {};
+  const totalRequests = analytics?.totalRequests || 0;
+  const usageData = Object.entries(usageByModel).map(([model, requests]) => ({
+    model: AI_MODELS.find(m => m.id === model)?.name || model,
+    requests: requests as number,
+    percentage: totalRequests > 0 ? Math.round(((requests as number) / totalRequests) * 100) : 0,
+  }));
 
   return (
     <div className="h-screen overflow-auto bg-background">
       <div className="max-w-7xl mx-auto p-8 space-y-8">
         <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-4xl font-bold">Admin Dashboard</h1>
-            <p className="text-muted-foreground mt-2">Manage API keys and monitor usage</p>
+          <div className="flex items-center gap-4">
+            <Button 
+              variant="ghost" 
+              size="icon"
+              onClick={() => navigate('/')}
+              data-testid="button-back"
+            >
+              <ArrowLeft className="h-5 w-5" />
+            </Button>
+            <div>
+              <h1 className="text-4xl font-bold">Admin Dashboard</h1>
+              <p className="text-muted-foreground mt-2">Manage API keys and monitor usage</p>
+            </div>
           </div>
           
           <Dialog open={addKeyOpen} onOpenChange={setAddKeyOpen}>
@@ -91,17 +150,23 @@ export default function Admin() {
               <DialogHeader>
                 <DialogTitle>Add New API Key</DialogTitle>
                 <DialogDescription>
-                  Add a new OpenRouter API key to enable additional models
+                  Add a new OpenRouter API key to enable additional models. Keys are encrypted with AES-256-CBC.
                 </DialogDescription>
               </DialogHeader>
               <div className="space-y-4 py-4">
                 <div className="space-y-2">
                   <Label htmlFor="key-name">Key Name</Label>
-                  <Input id="key-name" placeholder="Production Key" data-testid="input-key-name" />
+                  <Input 
+                    id="key-name" 
+                    placeholder="Production Key" 
+                    value={keyName}
+                    onChange={(e) => setKeyName(e.target.value)}
+                    data-testid="input-key-name" 
+                  />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="model">Model</Label>
-                  <Select>
+                  <Select value={selectedModel} onValueChange={setSelectedModel}>
                     <SelectTrigger id="model" data-testid="select-model">
                       <SelectValue placeholder="Select a model" />
                     </SelectTrigger>
@@ -120,6 +185,8 @@ export default function Admin() {
                     id="api-key" 
                     type="password" 
                     placeholder="sk-or-v1-..." 
+                    value={apiKey}
+                    onChange={(e) => setApiKey(e.target.value)}
                     data-testid="input-api-key"
                   />
                 </div>
@@ -133,13 +200,11 @@ export default function Admin() {
                   Cancel
                 </Button>
                 <Button 
-                  onClick={() => {
-                    console.log('Add API key');
-                    setAddKeyOpen(false);
-                  }}
+                  onClick={handleAddKey}
+                  disabled={createKeyMutation.isPending}
                   data-testid="button-submit-key"
                 >
-                  Add Key
+                  {createKeyMutation.isPending ? 'Adding...' : 'Add Key'}
                 </Button>
               </DialogFooter>
             </DialogContent>
@@ -149,30 +214,27 @@ export default function Admin() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           <StatsCard
             title="Total API Keys"
-            value={mockApiKeys.length}
+            value={analytics?.totalKeys || 0}
             icon={Key}
-            description={`${mockApiKeys.filter(k => k.status === 'active').length} active`}
-            trend={{ value: 8, isPositive: true }}
+            description={`${analytics?.activeKeys || 0} active`}
           />
           <StatsCard
-            title="Requests Today"
-            value="2,847"
+            title="Requests Total"
+            value={totalRequests.toLocaleString()}
             icon={Activity}
             description="Across all models"
-            trend={{ value: 12, isPositive: true }}
-          />
-          <StatsCard
-            title="Avg Latency"
-            value="245ms"
-            icon={Zap}
-            description="Response time"
-            trend={{ value: 5, isPositive: false }}
           />
           <StatsCard
             title="Active Models"
             value={AI_MODELS.length}
             icon={TrendingUp}
             description="Available models"
+          />
+          <StatsCard
+            title="Encryption"
+            value="AES-256"
+            icon={Zap}
+            description="CBC mode"
           />
         </div>
 
@@ -186,49 +248,68 @@ export default function Admin() {
             <Card>
               <CardHeader>
                 <CardTitle>API Keys</CardTitle>
-                <CardDescription>Manage your OpenRouter API keys and their status</CardDescription>
+                <CardDescription>Manage your encrypted OpenRouter API keys</CardDescription>
               </CardHeader>
               <CardContent className="p-0">
-                <div className="overflow-x-auto">
-                  <table className="w-full">
-                    <thead>
-                      <tr className="border-b border-border bg-muted/50">
-                        <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                          Key Name
-                        </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                          Provider
-                        </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                          API Key
-                        </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                          Status
-                        </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                          Usage
-                        </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                          Enable
-                        </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                          Actions
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {mockApiKeys.map((key) => (
-                        <ApiKeyRow
-                          key={key.id}
-                          apiKey={key}
-                          onToggleStatus={(id, enabled) => console.log('Toggle status:', id, enabled)}
-                          onRotate={(id) => console.log('Rotate key:', id)}
-                          onDelete={(id) => console.log('Delete key:', id)}
-                        />
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                {keys.length > 0 ? (
+                  <div className="overflow-x-auto">
+                    <table className="w-full">
+                      <thead>
+                        <tr className="border-b border-border bg-muted/50">
+                          <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                            Key Name
+                          </th>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                            Provider
+                          </th>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                            API Key
+                          </th>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                            Status
+                          </th>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                            Usage
+                          </th>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                            Enable
+                          </th>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                            Actions
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {keys.map((key) => (
+                          <ApiKeyRow
+                            key={key.id}
+                            apiKey={key}
+                            onToggleStatus={(id, enabled) => 
+                              updateKeyMutation.mutate({ 
+                                id, 
+                                updates: { status: enabled ? 'active' : 'inactive' } 
+                              })
+                            }
+                            onRotate={(id) => console.log('Rotate key:', id)}
+                            onDelete={(id) => deleteKeyMutation.mutate(id)}
+                          />
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <div className="p-12 text-center">
+                    <Key className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+                    <h3 className="text-lg font-semibold mb-2">No API Keys</h3>
+                    <p className="text-muted-foreground mb-4">
+                      Add your first OpenRouter API key to start using AI models
+                    </p>
+                    <Button onClick={() => setAddKeyOpen(true)}>
+                      <Plus className="h-4 w-4 mr-2" />
+                      Add API Key
+                    </Button>
+                  </div>
+                )}
               </CardContent>
             </Card>
           </TabsContent>
@@ -241,51 +322,63 @@ export default function Admin() {
                   <CardDescription>Request distribution across AI models</CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <div className="space-y-4">
-                    {mockUsageData.map((item) => (
-                      <div key={item.model} className="space-y-2">
-                        <div className="flex items-center justify-between text-sm">
-                          <span className="font-medium">{item.model}</span>
-                          <span className="text-muted-foreground">{item.requests} requests</span>
+                  {usageData.length > 0 ? (
+                    <div className="space-y-4">
+                      {usageData.map((item) => (
+                        <div key={item.model} className="space-y-2">
+                          <div className="flex items-center justify-between text-sm">
+                            <span className="font-medium">{item.model}</span>
+                            <span className="text-muted-foreground">{item.requests} requests</span>
+                          </div>
+                          <div className="h-2 bg-muted rounded-full overflow-hidden">
+                            <div
+                              className="h-full bg-primary rounded-full transition-all"
+                              style={{ width: `${item.percentage}%` }}
+                            />
+                          </div>
                         </div>
-                        <div className="h-2 bg-muted rounded-full overflow-hidden">
-                          <div
-                            className="h-full bg-primary rounded-full transition-all"
-                            style={{ width: `${item.percentage}%` }}
-                          />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="text-center py-8 text-muted-foreground">
+                      No usage data available yet
+                    </div>
+                  )}
                 </CardContent>
               </Card>
 
               <Card>
                 <CardHeader>
-                  <CardTitle>Recent Activity</CardTitle>
-                  <CardDescription>Latest API key operations</CardDescription>
+                  <CardTitle>Security</CardTitle>
+                  <CardDescription>API key encryption details</CardDescription>
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-4">
                     <div className="flex items-start gap-4">
                       <div className="h-2 w-2 rounded-full bg-green-500 mt-2" />
                       <div className="flex-1 space-y-1">
-                        <p className="text-sm font-medium">Production Key activated</p>
-                        <p className="text-xs text-muted-foreground">2 hours ago</p>
+                        <p className="text-sm font-medium">AES-256-CBC Encryption</p>
+                        <p className="text-xs text-muted-foreground">
+                          All API keys are encrypted using industry-standard AES-256-CBC encryption before storage
+                        </p>
                       </div>
                     </div>
                     <div className="flex items-start gap-4">
-                      <div className="h-2 w-2 rounded-full bg-blue-500 mt-2" />
+                      <div className="h-2 w-2 rounded-full bg-green-500 mt-2" />
                       <div className="flex-1 space-y-1">
-                        <p className="text-sm font-medium">Development Key rotated</p>
-                        <p className="text-xs text-muted-foreground">1 day ago</p>
+                        <p className="text-sm font-medium">Server-Side Decryption</p>
+                        <p className="text-xs text-muted-foreground">
+                          Keys are only decrypted server-side when making API requests, never exposed to the frontend
+                        </p>
                       </div>
                     </div>
                     <div className="flex items-start gap-4">
-                      <div className="h-2 w-2 rounded-full bg-yellow-500 mt-2" />
+                      <div className="h-2 w-2 rounded-full bg-green-500 mt-2" />
                       <div className="flex-1 space-y-1">
-                        <p className="text-sm font-medium">Testing Key created</p>
-                        <p className="text-xs text-muted-foreground">3 days ago</p>
+                        <p className="text-sm font-medium">Secure Key Derivation</p>
+                        <p className="text-xs text-muted-foreground">
+                          Encryption keys are derived from ADMIN_SECRET_KEY using scrypt for enhanced security
+                        </p>
                       </div>
                     </div>
                   </div>
